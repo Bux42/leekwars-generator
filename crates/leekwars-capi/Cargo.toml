@@ -15,7 +15,7 @@ name = "leekwars_capi"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-leekwars-scenario = { path = "../leekwars-scenario", version = "0.1.0", features = ["fs"] }
+leekwars-scenario = { path = "../leekwars-scenario", version = "0.2.9", features = ["fs"] }
 leekwars-engine.workspace = true
 
 [dev-dependencies]
