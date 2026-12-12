@@ -5,7 +5,7 @@
 //! - `fixtures/duel.json`: a short fight (summon, chips, weapon, logs, marks, registers);
 //!   `duel.result.json` is its result.
 //! - `fixtures/verdant.json`: the public AI verdant against itself, its files read from
-//!   `$LEEKWARS_VERDANT` (default `../old/ls-ai/verdant` next to the repository; skipped when
+//!   `$LEEKWARS_VERDANT` (default `../leekwars-verdant` next to the repository; skipped when
 //!   absent); `verdant.result.sha256` is the SHA-256 of its result and `verdant.files.sha256`
 //!   the fingerprint of the files it was computed with (see [`files_hash`]). verdant evolves:
 //!   when its files no longer match the fingerprint, the check is skipped with a message
@@ -56,7 +56,7 @@ fn verdant() -> Option<(Scenario, String)> {
     let dir = std::env::var_os("LEEKWARS_VERDANT")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../old/ls-ai/verdant")
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../leekwars-verdant")
         });
     let mut files = BTreeMap::new();
     for entry in fs::read_dir(dir).ok()?.flatten() {

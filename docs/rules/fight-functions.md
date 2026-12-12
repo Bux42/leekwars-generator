@@ -10,8 +10,8 @@ pathfinding in [attacks](attacks.md); effects in [effects](effects.md).
 ## 0. Conventions
 
 - Citations are `File.java:line` relative to
-  `old/reference/leek-wars-generator/src/main/java/com/leekwars/generator/` (bare file names
-  are unique there); `LS:` prefixes `old/reference/leekscript/src/main/java/leekscript/`, `T:`
+  `upstream/leek-wars-generator/src/main/java/com/leekwars/generator/` (bare file names
+  are unique there); `LS:` prefixes `upstream/leekscript/src/main/java/leekscript/`, `T:`
   the generator tests `src/test/java/test/`. The language specs of `leekscript-rs/docs/spec/`
   are cited as *stdlib*, *operations*, *semantics*, *syntax* with their section numbers (also
   written `stdlib.md §…`, `operations.md §…`). **Open:** marks an unknown.

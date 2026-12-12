@@ -8,8 +8,8 @@ everything below is in our own words. The functions an AI calls are in
 [fight functions](fight-functions.md).
 
 Citations are `File.java:line` relative to
-`old/reference/leek-wars-generator/src/main/java/com/leekwars/generator/` (bare file names are
-unique there); `LS:` prefixes `old/reference/leekscript/src/main/java/leekscript/`, `T:` the
+`upstream/leek-wars-generator/src/main/java/com/leekwars/generator/` (bare file names are
+unique there); `LS:` prefixes `upstream/leekscript/src/main/java/leekscript/`, `T:` the
 generator tests `src/test/java/test/`. **Open:** marks something the source leaves ambiguous or
 that depends on the hosting server.
 

@@ -28,7 +28,7 @@ project stays clean-room by choice (D-035): only our own runner is committed.
 
 ```sh
 cargo xtask oracle build                                    # clone the pinned commits
-cargo xtask oracle build --upstream ../old/reference/leek-wars-generator   # or copy a checkout
+cargo xtask oracle build --upstream ../upstream/leek-wars-generator   # or copy a checkout
 cargo xtask oracle build --commit <full sha> --pin          # another generator commit, and pin it
 
 cargo xtask oracle fight scenario.json [--record]           # one fight, pretty-printed

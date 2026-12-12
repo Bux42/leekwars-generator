@@ -8,7 +8,7 @@ and the start-order draw are in [Fight setup](../setup.md); the action codes are
 where the turn loop depends on them.
 
 Citations are `File.java:line` relative to
-`old/reference/leek-wars-generator/src/main/java/com/leekwars/generator/` (`State`, `Entity`,
+`upstream/leek-wars-generator/src/main/java/com/leekwars/generator/` (`State`, `Entity`,
 `Order`, `StartOrder`, `Team`, `Stats` are in `state/`; `Fight` in `fight/`; `Effect*` in
 `effect/`; `Action*` in `action/`). **Open:** marks something the source leaves ambiguous or that
 depends on the hosting server.

@@ -23,7 +23,7 @@ use super::Paths;
 use super::validate::{self, Rng};
 
 /// The public AI verdant.
-const VERDANT_DIR: &str = "../old/ls-ai/verdant";
+const VERDANT_DIR: &str = "../leekwars-verdant";
 
 /// The scenarios of a set, one JSON line each.
 pub fn generate(paths: &Paths, set: &str, count: usize) -> Result<Vec<String>> {

@@ -43,7 +43,7 @@ assert.throws(() => new Generator("{}"));
 assert.ok(version());
 
 // The public AI verdant, when available: the Rust result's hash.
-const verdant = process.env.LEEKWARS_VERDANT ?? join(crates, "../../old/ls-ai/verdant");
+const verdant = process.env.LEEKWARS_VERDANT ?? join(crates, "../../leekwars-verdant");
 if (existsSync(verdant)) {
   const files = Object.fromEntries(
     readdirSync(verdant)
