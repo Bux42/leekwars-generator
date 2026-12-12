@@ -22,12 +22,12 @@ leekwars-data = { git = "https://github.com/NyalephTheCat/leekwars-core", tag = 
 leekwars-fightlog = { git = "https://github.com/NyalephTheCat/leekwars-core", tag = "v0.1.2", version = "0.1.2" }
 
 # leekscript-rs: git tag until published on crates.io (local checkout via the umbrella [patch]).
-leekscript-host = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
-leekscript-runtime = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
-leekscript-syntax = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
-leekscript-vm = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
-leekscript-jit = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
-leekscript-aot = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.24.0", version = "0.1.0" }
+leekscript-host = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
+leekscript-runtime = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
+leekscript-syntax = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
+leekscript-vm = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
+leekscript-jit = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
+leekscript-aot = { git = "https://github.com/NyalephTheCat/leekscript-rs", tag = "v0.25.0", version = "0.1.0" }
 
 num_enum = "0.7"
 thiserror = "2"
