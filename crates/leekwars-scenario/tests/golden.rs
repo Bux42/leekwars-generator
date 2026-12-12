@@ -55,9 +55,7 @@ fn files_hash(files: &BTreeMap<String, String>) -> String {
 fn verdant() -> Option<(Scenario, String)> {
     let dir = std::env::var_os("LEEKWARS_VERDANT")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../leekwars-verdant")
-        });
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../leekwars-verdant"));
     let mut files = BTreeMap::new();
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
