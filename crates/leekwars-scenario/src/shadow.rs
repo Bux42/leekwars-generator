@@ -8,7 +8,8 @@
 //!
 //! Play-outs: from given turns, an instance that shadowed the player team up to there plays
 //! the rest of the fight for that team, the bosses' mobs played by their model
-//! ([`MobAis`], fresh at that turn: their cipher restarts). PvP fights get no play-outs (the
+//! ([`MobAis`], fresh at that turn: their cipher restarts). The players' summons from before
+//! that turn have no AI in the play-out (they pass). PvP fights get no play-outs (the
 //! opponents' AIs are unknown).
 
 use std::collections::BTreeMap;
@@ -304,8 +305,9 @@ impl Observer for Shadower<'_, '_> {
                 });
             }
         }
-        // Play-out instances keep shadowing the player team until their turn comes.
-        if self.shadowed(fight, entity) {
+        // Play-out instances shadow every player leek until their turn comes (whatever
+        // `entities` picks: their memory is the whole team's).
+        if !fight.entity(entity).summon {
             for p in &mut self.playouts {
                 if let Some(ais) = &mut p.ais
                     && ais.plays(entity)
