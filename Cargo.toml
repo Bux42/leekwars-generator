@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.2.10"
+version = "0.2.11"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -11,11 +11,11 @@ repository = "https://github.com/NyalephTheCat/leekwars-generator"
 authors = ["NyalephTheCat"]
 
 [workspace.dependencies]
-leekwars-engine = { path = "crates/leekwars-engine", version = "0.2.10" }
-leekwars-replay = { path = "crates/leekwars-replay", version = "0.2.10" }
-leekwars-controller = { path = "crates/leekwars-controller", version = "0.2.10" }
-leekwars-ls = { path = "crates/leekwars-ls", version = "0.2.10" }
-leekwars-boss = { path = "crates/leekwars-boss", version = "0.2.10" }
+leekwars-engine = { path = "crates/leekwars-engine", version = "0.2.11" }
+leekwars-replay = { path = "crates/leekwars-replay", version = "0.2.11" }
+leekwars-controller = { path = "crates/leekwars-controller", version = "0.2.11" }
+leekwars-ls = { path = "crates/leekwars-ls", version = "0.2.11" }
+leekwars-boss = { path = "crates/leekwars-boss", version = "0.2.11" }
 
 # leekwars-core: git tag until published on crates.io (local checkouts via the umbrella [patch]).
 leekwars-data = { git = "https://github.com/NyalephTheCat/leekwars-core", tag = "v0.1.2", version = "0.1.2" }

@@ -844,7 +844,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-batch"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-data",
  "leekwars-engine",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-boss"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-controller",
  "leekwars-data",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-capi"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "cbindgen",
  "leekwars-engine",
@@ -882,7 +882,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-controller"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekscript-host",
  "leekwars-data",
@@ -909,7 +909,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-engine"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-data",
  "leekwars-fightlog",
@@ -933,7 +933,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-gen"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "anyhow",
  "clap",
@@ -945,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-ls"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekscript-aot",
  "leekscript-host",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-py"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-engine",
  "leekwars-scenario",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-replay"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-data",
  "leekwars-engine",
@@ -982,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-scenario"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "leekwars-boss",
  "leekwars-controller",
@@ -999,7 +999,7 @@ dependencies = [
 
 [[package]]
 name = "leekwars-wasm"
-version = "0.2.10"
+version = "0.2.11"
 dependencies = [
  "js-sys",
  "leekwars-engine",
