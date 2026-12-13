@@ -38,6 +38,6 @@ pub use plugin::compile_plugin;
 pub use plugin::{AiPlugins, plugin_file_name};
 pub use profile::{AiProfile, FunctionSample, RunKind, RunProfile};
 pub use runner::{
-    EntitySetup, FightOutput, FightSetup, NativeAis, run_fight, run_fight_profiled,
-    run_fight_with_natives, run_fight_with_plugins,
+    AttachedAis, Branch, EntitySetup, FightOutput, FightSetup, NativeAis, run_fight,
+    run_fight_profiled, run_fight_with_natives, run_fight_with_plugins,
 };

@@ -36,6 +36,7 @@
 pub mod chest;
 mod record;
 mod scenario;
+pub mod shadow;
 
 use std::collections::BTreeMap;
 
