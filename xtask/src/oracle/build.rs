@@ -166,6 +166,21 @@ pub fn ensure_built(paths: &Paths) -> Result<BuildState> {
         return build(paths, &BuildArgs::default());
     };
     let mut state: BuildState = serde_json::from_str(&text)?;
+    // A build of another commit (`--commit`, `--upstream`) stays current until the next build:
+    // say so, results then are not the pinned commits'.
+    if let Ok(lock) = Lock::read(&paths.lock())
+        && (lock.commit != state.commit || lock.leekscript_commit != state.leekscript_commit)
+    {
+        let short = |s: &str| s[..s.len().min(12)].to_owned();
+        eprintln!(
+            "warning: the oracle build is {} + leekscript {} but oracle/upstream.lock pins {} + \
+             leekscript {}: run `cargo xtask oracle build` to use the pinned commits",
+            short(&state.commit),
+            short(&state.leekscript_commit),
+            short(&lock.commit),
+            short(&lock.leekscript_commit),
+        );
+    }
     ensure!(
         state.upstream_classes.is_dir(),
         "{} is gone: run `cargo xtask oracle build`",
