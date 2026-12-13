@@ -1041,9 +1041,41 @@ impl<'c> LsHost<'_, 'c> {
                 }
                 Ok(Value::Bool(false))
             }
-            // No loadout file and no inventory reach a fight run here: `getLoadout` paths are
-            // compile errors (file argument) and the inventory is absent (null).
-            F::GetLoadout | F::GetInventory => Ok(null),
+            // No inventory reaches a fight run here: null, as the reference without one.
+            F::GetInventory => Ok(null),
+            // The file's text (a literal path read at compile time, a computed one at run
+            // time), or null when it could not be read (already reported).
+            F::GetLoadout => {
+                let Value::Str(json) = a.get(0) else {
+                    return Ok(null);
+                };
+                let ctx = bridge.vm.ctx();
+                ctx.charge(10 * json.len() as i64)?;
+                let (loadout, notes) =
+                    crate::loadout::read(api.fight.catalog, &json.to_string_lossy());
+                if !notes.is_empty() {
+                    let (line, file) = position(bridge.vm);
+                    let at = api.last_action();
+                    for note in notes {
+                        let kind = if note.error {
+                            kinds::ERROR
+                        } else {
+                            kinds::WARNING
+                        };
+                        bridge
+                            .st
+                            .logs
+                            .console(owner as i32, at, kind, note.text, -1, &file, line);
+                    }
+                }
+                match loadout {
+                    Some(l) => {
+                        let text = LStr::from(l.to_string());
+                        leekscript_runtime::json::parse_json(bridge.vm.ctx(), &text)
+                    }
+                    None => Ok(null),
+                }
+            }
             F::GetCurrentLoadout => {
                 let e = api.fight.entity(me);
                 let mut chips = e.chips.clone();
@@ -1058,10 +1090,15 @@ impl<'c> LsHost<'_, 'c> {
                     stats.insert(name.to_owned(), json!(e.base[stat]));
                     capitals.insert(name.to_owned(), json!(0));
                 }
+                // Forgotten weapons are listed apart, in the same order.
+                let (forgotten, weapons): (Vec<i32>, Vec<i32>) = e
+                    .weapons
+                    .iter()
+                    .partition(|&&w| api.fight.catalog.weapon(w).is_some_and(|a| a.forgotten));
                 let loadout = json!({
                     "name": "",
-                    "weapons": e.weapons,
-                    "forgotten_weapons": [],
+                    "weapons": weapons,
+                    "forgotten_weapons": forgotten,
                     "chips": chips,
                     "components": [],
                     "stats": stats,

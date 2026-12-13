@@ -420,8 +420,9 @@ fn send_all_copies_once() {
 }
 
 /// `getCurrentLoadout()`: the entity's equipment and characteristics, without components,
-/// loadout name or capital rules in this engine; `getLoadout` takes a computed path since
-/// LeekScript bcc97d9 (upstream 314e4f8, read at run time).
+/// loadout name or capital rules in this engine. `getLoadout(json)` reads a loadout file
+/// (literal path at compile time, computed one at run time) as the reference's `LoadoutClass`:
+/// items by id or name, unknown ones left out with one warning (oracle, generator 12d7f60).
 #[test]
 fn loadouts() {
     let catalog = catalog();
@@ -433,20 +434,54 @@ fn loadouts() {
         "{text}"
     );
     assert!(text.contains("life: 1500"), "{text}");
-    let out = fight(
+
+    let file = r#"{"name": " x ", "weapons": ["pistol", "weapon_m_laser", 47, "zz"],
+        "forgotten_weapons": ["revoked_m_laser"], "chips": ["spark", "18", "chip_cure"],
+        "stats": {"strength": "10", "life": 3.7}}"#;
+    let expected = "[{chips: [18, 4], components: [], forgotten_weapons: [119], name: \"x\", \
+                    stats: {agility: 0, cores: 0, frequency: 0, life: 3, magic: 0, mp: 0, \
+                    ram: 0, resistance: 0, science: 0, strength: 10, tp: 0, wisdom: 0}, \
+                    weapons: [37, 47]}]";
+    for code in [
+        "debug([getLoadout('b.json')]);",
+        "var p = 'b' + '.json'; debug([getLoadout(p)]);",
+    ] {
+        let out = fight(
+            &catalog,
+            [Some(ai(&[("main.leek", code), ("b.json", file)])), None],
+            [vec![], vec![]],
+        );
+        let logs: Vec<String> = out.ai_logs[&0]
+            .iter()
+            .filter_map(|l| l.get(2).and_then(|t| t.as_str()).map(str::to_owned))
+            .take(2)
+            .collect();
+        assert_eq!(
+            logs,
+            vec![
+                "getLoadout : objets inconnus ignorés : zz".to_owned(),
+                expected.to_owned()
+            ],
+            "{code}"
+        );
+    }
+    // A forgotten weapon held is listed apart.
+    let mut setup = setup(
         &catalog,
         [
-            Some(ai(&[("main.leek", "var p = 'a.json'; getLoadout(p);")])),
+            Some(ai(&[(
+                "main.leek",
+                "var l = getCurrentLoadout(); debug([l.weapons, l.forgotten_weapons]);",
+            )])),
             None,
         ],
         [vec![], vec![]],
     );
-    // The AI compiles: no `FILE_PATH_EXPECTED` (nor any other compile error).
-    let logs = out.ai_logs.get(&0).cloned().unwrap_or_default();
-    assert!(
-        !logs
-            .iter()
-            .any(|l| l.to_string().contains("FILE_PATH_EXPECTED")),
-        "{logs:?}"
-    );
+    setup.spec.entities[0].weapons = vec![119, 37];
+    let out = run_fight(&setup);
+    let text = out.ai_logs[&0][0][2]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert_eq!(text, "[[37], [119]]");
 }

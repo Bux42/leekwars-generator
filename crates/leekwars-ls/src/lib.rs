@@ -25,6 +25,7 @@
 mod compile;
 mod convert;
 mod host;
+mod loadout;
 mod logs;
 mod plugin;
 pub mod profile;

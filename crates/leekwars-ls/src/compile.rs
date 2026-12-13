@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 
 use leekscript_host::{FnId, HostFunction, HostManifest, HostType};
+use leekscript_runtime::FileSource;
 use leekscript_syntax::{Version, resolve_relative};
 use leekscript_vm::{CompileOptions, Compiled, compile_with_includes};
 
@@ -30,6 +31,20 @@ pub struct AiSource {
     pub version: u8,
     /// Strict mode.
     pub strict: bool,
+}
+
+/// An AI's files read at run time (`fileRead`, `getLoadout` with a computed path): its own
+/// files, a path resolved like an include, relative to the calling file.
+pub struct AiFiles(pub BTreeMap<String, String>);
+
+impl FileSource for AiFiles {
+    fn resolve(&self, from: &str, path: &str) -> String {
+        resolve_relative(from, path)
+    }
+
+    fn read(&self, name: &str) -> Option<String> {
+        self.0.get(name).cloned()
+    }
 }
 
 /// A compiled AI: the program, or the farmer-log message of its compile error.

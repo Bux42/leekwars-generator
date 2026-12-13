@@ -823,6 +823,11 @@ fn run_fight_with(
             );
         }
         let mut ai = ai;
+        if let Some(ai) = &mut ai {
+            ai.ctx_mut().files = leekscript_runtime::Files::new(Rc::new(crate::compile::AiFiles(
+                source.files.clone(),
+            )));
+        }
         if profiled.contains(&i)
             && let Some(ai) = &mut ai
         {

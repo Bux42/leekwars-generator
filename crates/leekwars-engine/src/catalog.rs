@@ -6,6 +6,8 @@ use leekwars_data::{
     Area, EffectModifiers, EffectTargets, EffectType, EntityState, GameData, LaunchType, Stat,
 };
 
+use std::collections::HashMap;
+
 use crate::stat::{FightStat, StatVec};
 
 /// One effect of an item: what `createEffect` receives besides the cast context.
@@ -84,6 +86,8 @@ pub struct Attack {
     pub team_cooldown: bool,
     /// Passive effects (weapons).
     pub passives: Vec<EffectParams>,
+    /// A forgotten weapon (`getCurrentLoadout` lists it apart).
+    pub forgotten: bool,
 }
 
 impl Attack {
@@ -150,6 +154,12 @@ pub struct Catalog {
     summons: IdTable<SummonTemplate>,
     /// Chip ids with an initial cooldown, ascending.
     initial_cooldowns: Vec<i32>,
+    /// Component templates (their item ids) by name.
+    components: HashMap<String, i32>,
+    /// Weapon item ids by name.
+    weapon_names: HashMap<String, i32>,
+    /// Chip ids by name.
+    chip_names: HashMap<String, i32>,
 }
 
 impl Catalog {
@@ -185,6 +195,7 @@ impl Catalog {
                         .iter()
                         .map(EffectParams::from_data)
                         .collect(),
+                    forgotten: w.forgotten,
                 },
             );
         }
@@ -211,6 +222,7 @@ impl Catalog {
                     initial_cooldown: i32::from(c.initial_cooldown),
                     team_cooldown: c.team_cooldown,
                     passives: Vec::new(),
+                    forgotten: false,
                 },
             );
             if c.initial_cooldown > 0 {
@@ -218,6 +230,18 @@ impl Catalog {
             }
         }
         catalog.initial_cooldowns.sort_unstable();
+        for c in data.components.iter() {
+            catalog
+                .components
+                .insert(c.name.clone(), i32::from(c.item.raw()));
+        }
+        let weapon_names = catalog
+            .weapons()
+            .map(|w| (w.name.clone(), w.item))
+            .collect();
+        let chip_names = catalog.chips().map(|c| (c.name.clone(), c.item)).collect();
+        catalog.weapon_names = weapon_names;
+        catalog.chip_names = chip_names;
         for s in data.summons.iter() {
             let (mut min, mut max) = (StatVec::ZERO, StatVec::ZERO);
             for stat in Stat::ALL {
@@ -239,6 +263,26 @@ impl Catalog {
             );
         }
         catalog
+    }
+
+    /// A weapon's item id by name (`pistol`).
+    pub fn weapon_named(&self, name: &str) -> Option<i32> {
+        self.weapon_names.get(name).copied()
+    }
+
+    /// A chip's id by name (`spark`).
+    pub fn chip_named(&self, name: &str) -> Option<i32> {
+        self.chip_names.get(name).copied()
+    }
+
+    /// A component's template (item id) by name (`core3`).
+    pub fn component_named(&self, name: &str) -> Option<i32> {
+        self.components.get(name).copied()
+    }
+
+    /// Whether a component has this template (item id).
+    pub fn is_component(&self, template: i32) -> bool {
+        self.components.values().any(|&t| t == template)
     }
 
     /// A weapon by item id.
