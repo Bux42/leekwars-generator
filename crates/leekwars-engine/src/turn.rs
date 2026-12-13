@@ -373,13 +373,14 @@ impl Fight<'_> {
                 .map(|e| i64::from(e.life.max(0)))
                 .sum()
         };
-        let lives: Vec<i64> = teams.map(life).collect();
-        let Some(&best) = lives.iter().max() else {
+        // A chest team never wins: left out of the tie-break as of the count (upstream 0fb4fd6).
+        let lives: Vec<(usize, i64)> = teams.filter(|&t| !chest(t)).map(|t| (t, life(t))).collect();
+        let Some(&best) = lives.iter().map(|(_, l)| l).max() else {
             return -1;
         };
-        let mut best_teams = lives.iter().enumerate().filter(|&(_, &l)| l == best);
+        let mut best_teams = lives.iter().filter(|&&(_, l)| l == best);
         match (best_teams.next(), best_teams.next()) {
-            (Some((t, _)), None) => t as i32,
+            (Some(&(t, _)), None) => t as i32,
             _ => -1,
         }
     }

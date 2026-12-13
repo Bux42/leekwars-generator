@@ -214,6 +214,10 @@ impl Fight<'_> {
         if self.entity(caster).cooldown(attack.item).is_some() {
             return code(UseResult::InvalidCooldown);
         }
+        // Resurrections count their uses per turn like chips (upstream 0fb4fd6).
+        if attack.max_uses != -1 && self.entity(caster).uses(attack.item) >= attack.max_uses {
+            return code(UseResult::MaxUses);
+        }
         if !attack.has_effect(EffectType::Resurrect)
             || !self.map.is_available(cell)
             || self.entity(target).is_alive()
@@ -317,6 +321,7 @@ impl Fight<'_> {
             });
         }
         self.entity_mut(caster).used_tp += attack.cost;
+        self.entity_mut(caster).add_use(attack.item);
         let _ = ctl;
         i64::from(result) as i32
     }

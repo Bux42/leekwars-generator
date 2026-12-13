@@ -135,6 +135,10 @@ impl<'c> Api<'_, 'c> {
         let Some(cell) = self.target_cell(t) else {
             return false;
         };
+        // `canUseWeaponOnCell`: never an obstacle, like a chip (upstream 0fb4fd6).
+        if matches!(t, Target::Cell(_)) && !self.fight.map.is_walkable(cell) {
+            return false;
+        }
         self.can_attack(attack, cell)
     }
 

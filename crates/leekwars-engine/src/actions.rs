@@ -147,7 +147,8 @@ impl Fight<'_> {
         let Some(from) = entity.cell else {
             return code(UseResult::InvalidPosition);
         };
-        if !self.can_use_attack(attack, from, target) {
+        // Like a chip, a weapon does not target an obstacle (upstream 0fb4fd6).
+        if !self.can_use_attack(attack, from, target) || !self.map.is_walkable(target) {
             return code(UseResult::InvalidPosition);
         }
         let critical = self.critical_roll(id);
@@ -527,6 +528,10 @@ impl Fight<'_> {
         if self.on_cooldown(id, attack) {
             return code(UseResult::InvalidCooldown);
         }
+        // Summons count their uses per turn like chips (upstream 0fb4fd6).
+        if attack.max_uses != -1 && entity.uses(attack.item) >= attack.max_uses {
+            return code(UseResult::MaxUses);
+        }
         let Some(from) = entity.cell else {
             return code(UseResult::InvalidPosition);
         };
@@ -573,6 +578,7 @@ impl Fight<'_> {
         }
         self.set_chip_cooldown(id, attack);
         self.entity_mut(id).used_tp += attack.cost;
+        self.entity_mut(id).add_use(attack.item);
         self.summon_triggers(summon, target, ctl);
         code(result)
     }

@@ -500,3 +500,27 @@ fn legal_actions_are_ordered_and_pruning_keeps_a_subset() {
     fight.legal_actions(e, &mut again);
     assert_eq!(all, again);
 }
+
+#[test]
+fn summons_count_as_item_uses() {
+    // Upstream 0fb4fd6: summon (and resurrect) count their uses per turn, like `useChip`.
+    let catalog = catalog();
+    let spec = rich_spec(&catalog, FightType::Solo);
+    let mut fight = Fight::setup_seeded(&spec, 1);
+    fight.start();
+    let me = fight
+        .advance(&mut Passive, &mut |_, _| true)
+        .expect("a turn");
+    let summon = catalog
+        .chips()
+        .find(|c| c.has_effect(EffectType::Summon) && c.cost <= 12)
+        .expect("a summon chip")
+        .item;
+    assert_eq!(fight.entity(me).uses(summon), 0);
+    let cells: Vec<_> = fight.map.grid().cells().collect();
+    let cast = cells
+        .into_iter()
+        .any(|cell| fight.use_chip(me, summon, cell, &mut Passive) > 0);
+    assert!(cast, "the summon found a cell");
+    assert_eq!(fight.entity(me).uses(summon), 1);
+}
