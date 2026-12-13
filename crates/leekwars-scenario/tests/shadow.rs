@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use leekwars_engine::catalog::Catalog;
+use leekwars_fightlog::Action;
 use leekwars_ls::AiSource;
 use leekwars_scenario::shadow::{ShadowOptions, shadow};
 use leekwars_scenario::{RunOptions, Scenario, catalog_from_json, run};
@@ -22,7 +23,7 @@ global turns = 0;
 turns++;
 var e = getNearestEnemy();
 if (getWeapon() == null) setWeapon(WEAPON_MAGNUM);
-if (randFloat() < 0.5) moveToward(e, 2); else moveToward(e);
+if (rand() < 0.5) moveToward(e, 2); else moveToward(e);
 while (useWeapon(e) > 0) {}
 useChip(CHIP_SPARK, e);
 if (turns % 2 == 0) moveAwayFrom(e, 1);
@@ -47,7 +48,10 @@ fn leek(name: &str, farmer: i64) -> serde_json::Value {
     })
 }
 
-fn check(scenario: serde_json::Value, playouts: Vec<i32>) -> leekwars_scenario::shadow::ShadowResult {
+fn check(
+    scenario: serde_json::Value,
+    playouts: Vec<i32>,
+) -> leekwars_scenario::shadow::ShadowResult {
     let catalog = catalog();
     let s = Scenario::from_json(&scenario.to_string()).unwrap();
     let result = run(&s, &catalog, &RunOptions::default()).unwrap();
@@ -57,13 +61,29 @@ fn check(scenario: serde_json::Value, playouts: Vec<i32>) -> leekwars_scenario::
         jit: false,
         playouts,
         entities: None,
+        positions: true,
     };
+    // The AI works: the fight has moves and hits.
+    let actions = &result.record.data.actions;
+    assert!(actions.iter().any(|a| matches!(a, Action::Move { .. })));
+    assert!(actions.iter().any(|a| matches!(a, Action::Damage { .. })));
     let shadowed = shadow(&result.record, &catalog, &opts);
     assert_eq!(shadowed.divergence, None);
     assert!(!shadowed.turns.is_empty());
     for t in &shadowed.turns {
         assert_eq!(t.ours, t.real, "turn {} entity {}", t.turn, t.entity);
+        assert_eq!(t.ours_end, t.real_end, "turn {} entity {}", t.turn, t.entity);
+        let start = t.start.as_ref().unwrap();
+        assert!(start.cell.is_some() && start.life > 0);
     }
+    // The leeks were hit between their turns, and the measure saw it coming.
+    let hit: Vec<_> = shadowed
+        .turns
+        .iter()
+        .filter(|t| t.taken_after.is_some_and(|x| x > 0))
+        .collect();
+    assert!(!hit.is_empty());
+    assert!(hit.iter().any(|t| t.real_end.as_ref().unwrap().threats > 0));
     shadowed
 }
 
@@ -128,6 +148,7 @@ fn another_ai_decides_otherwise() {
         jit: false,
         playouts: vec![],
         entities: None,
+        positions: true,
     };
     let shadowed = shadow(&result.record, &catalog, &opts);
     assert_eq!(shadowed.divergence, None);
@@ -136,3 +157,4 @@ fn another_ai_decides_otherwise() {
     // The real fight goes on as recorded: the shadow does not change it.
     assert_eq!(shadowed.real_winner, result.record.winner);
 }
+

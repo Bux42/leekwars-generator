@@ -25,6 +25,8 @@ use leekwars_engine::turn::Controller;
 use leekwars_fightlog::{Action, FightRecord};
 use leekwars_ls::{AiPlugins, AiSource, AttachedAis, EntitySetup, FightSetup};
 use leekwars_replay::Observer;
+
+use crate::position::{Position, position};
 use serde::{Deserialize, Serialize};
 
 /// What to shadow.
@@ -39,6 +41,8 @@ pub struct ShadowOptions<'a> {
     pub playouts: Vec<i32>,
     /// Fight entity ids to shadow (default: every leek, both sides).
     pub entities: Option<Vec<i32>>,
+    /// Measure positions ([`Position`]: start, real end, our end).
+    pub positions: bool,
 }
 
 /// One turn: what the leek did, and what our AI did in the same state.
@@ -52,6 +56,19 @@ pub struct ShadowTurn {
     pub real: Vec<Action>,
     /// Ours on the copy.
     pub ours: Vec<Action>,
+    /// Its position at the start of the turn (with [`ShadowOptions::positions`]).
+    #[serde(default)]
+    pub start: Option<Position>,
+    /// At the end of the real turn.
+    #[serde(default)]
+    pub real_end: Option<Position>,
+    /// At the end of ours.
+    #[serde(default)]
+    pub ours_end: Option<Position>,
+    /// Life the real leek lost from the end of this turn to the start of its next one (all
+    /// it had if it died meanwhile; none if the fight ended first).
+    #[serde(default)]
+    pub taken_after: Option<i32>,
 }
 
 /// A play-out: our AI playing the rest of the fight for the player team.
@@ -177,6 +194,15 @@ fn setup<'c>(
     }
 }
 
+/// The turn in progress.
+struct Current {
+    entity: EntityId,
+    log_start: usize,
+    ours: Vec<Action>,
+    start: Option<Position>,
+    ours_end: Option<Position>,
+}
+
 /// A play-out waiting for its turn.
 struct Pending {
     from_turn: i32,
@@ -193,7 +219,9 @@ struct Shadower<'a, 'c> {
     playouts: Vec<Pending>,
     started: bool,
     /// The turn in progress: entity, log length at its start, our actions.
-    current: Option<(EntityId, usize, Vec<Action>)>,
+    current: Option<Current>,
+    /// Shadowed turns waiting for their leek's next turn: entity, row, life at the end.
+    pending: Vec<(EntityId, usize, i32)>,
     turns: Vec<ShadowTurn>,
     results: Vec<PlayOut>,
 }
@@ -259,14 +287,21 @@ impl<'a, 'c> Shadower<'a, 'c> {
         }
     }
 
-    /// Plays `entity`'s turn with `ais` on a copy of `fight`; the copy's actions.
-    fn shadow_turn(ais: &mut AttachedAis, fight: &Fight<'_>, entity: EntityId) -> Vec<Action> {
+    /// Plays `entity`'s turn with `ais` on a copy of `fight`: the copy's actions, and
+    /// `entity`'s position at the end when `measure`.
+    fn shadow_turn(
+        ais: &mut AttachedAis,
+        fight: &Fight<'_>,
+        entity: EntityId,
+        measure: bool,
+    ) -> (Vec<Action>, Option<Position>) {
         let branch = ais.branch(fight);
         let mut copy = fight.snapshot();
         copy.log_enabled = true;
         ais.play_turn(&mut copy, entity);
         ais.end_branch(branch, entity);
-        copy.log
+        let end = measure.then(|| position(&copy, entity));
+        (copy.log, end)
     }
 }
 
@@ -276,6 +311,7 @@ impl Observer for Shadower<'_, '_> {
         self.playouts.clear();
         self.started = false;
         self.current = None;
+        self.pending.clear();
         self.turns.clear();
         self.results.clear();
     }
@@ -284,6 +320,19 @@ impl Observer for Shadower<'_, '_> {
         if !self.started {
             self.start(fight);
         }
+        // What the shadowed leeks lost since their last turn.
+        let turns = &mut self.turns;
+        self.pending.retain(|&(id, row, end_life)| {
+            let e = fight.entity(id);
+            if !e.is_alive() {
+                turns[row].taken_after = Some(end_life);
+            } else if id == entity {
+                turns[row].taken_after = Some(end_life - e.life);
+            } else {
+                return true;
+            }
+            false
+        });
         let turn = fight.order.turn();
         // Play-outs due: from this state to the end.
         if let Some(boss) = self.boss {
@@ -312,26 +361,40 @@ impl Observer for Shadower<'_, '_> {
                 if let Some(ais) = &mut p.ais
                     && ais.plays(entity)
                 {
-                    Shadower::shadow_turn(ais, fight, entity);
+                    Shadower::shadow_turn(ais, fight, entity, false);
                 }
             }
         }
-        let start = fight.log.len();
-        let ours = match self.single.get_mut(&entity) {
-            Some(ais) => Shadower::shadow_turn(ais, fight, entity),
-            None => Vec::new(),
+        let log_start = fight.log.len();
+        let measure = self.opts.positions;
+        let (ours, ours_end, start) = match self.single.get_mut(&entity) {
+            Some(ais) => {
+                let (ours, end) = Shadower::shadow_turn(ais, fight, entity, measure);
+                (ours, end, measure.then(|| position(fight, entity)))
+            }
+            None => (Vec::new(), None, None),
         };
-        self.current = Some((entity, start, ours));
+        self.current = Some(Current {
+            entity,
+            log_start,
+            ours,
+            start,
+            ours_end,
+        });
     }
 
     fn after_turn(&mut self, fight: &Fight<'_>, entity: EntityId) {
-        let Some((e, start, ours)) = self.current.take() else {
+        let Some(current) = self.current.take() else {
             return;
         };
-        if e != entity {
+        if current.entity != entity {
             return;
         }
-        let real = fight.log.get(start..).unwrap_or_default().to_vec();
+        let real = fight
+            .log
+            .get(current.log_start..)
+            .unwrap_or_default()
+            .to_vec();
         // Every instance hears what was said (but the author's own: our AI did not say it).
         for action in &real {
             if let Action::Say { message } = action {
@@ -348,11 +411,20 @@ impl Observer for Shadower<'_, '_> {
             }
         }
         if self.single.contains_key(&entity) {
+            let real_end = self.opts.positions.then(|| position(fight, entity));
+            if fight.entity(entity).is_alive() {
+                self.pending
+                    .push((entity, self.turns.len(), fight.entity(entity).life));
+            }
             self.turns.push(ShadowTurn {
                 turn: fight.order.turn(),
                 entity: i32::from(entity.0),
                 real,
-                ours,
+                ours: current.ours,
+                start: current.start,
+                real_end,
+                ours_end: current.ours_end,
+                taken_after: None,
             });
         }
     }
@@ -381,6 +453,7 @@ pub fn shadow(record: &FightRecord, catalog: &Catalog, opts: &ShadowOptions<'_>)
         playouts: Vec::new(),
         started: false,
         current: None,
+        pending: Vec::new(),
         turns: Vec::new(),
         results: Vec::new(),
     };
