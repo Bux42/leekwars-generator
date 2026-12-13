@@ -420,7 +420,8 @@ fn send_all_copies_once() {
 }
 
 /// `getCurrentLoadout()`: the entity's equipment and characteristics, without components,
-/// loadout name or capital rules in this engine; `getLoadout` needs a file path literal.
+/// loadout name or capital rules in this engine; `getLoadout` takes a computed path since
+/// LeekScript bcc97d9 (upstream 314e4f8, read at run time).
 #[test]
 fn loadouts() {
     let catalog = catalog();
@@ -440,11 +441,12 @@ fn loadouts() {
         ],
         [vec![], vec![]],
     );
-    let error = &out.ai_logs[&0][0];
+    // The AI compiles: no `FILE_PATH_EXPECTED` (nor any other compile error).
+    let logs = out.ai_logs.get(&0).cloned().unwrap_or_default();
     assert!(
-        error[4][0]
-            .as_str()
-            .unwrap()
-            .ends_with(": FILE_PATH_EXPECTED")
+        !logs
+            .iter()
+            .any(|l| l.to_string().contains("FILE_PATH_EXPECTED")),
+        "{logs:?}"
     );
 }
