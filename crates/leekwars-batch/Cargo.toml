@@ -15,7 +15,7 @@ leekwars-engine.workspace = true
 leekwars-ls.workspace = true
 leekwars-data.workspace = true
 leekwars-fightlog.workspace = true
-leekwars-scenario = { path = "../leekwars-scenario", version = "0.2.9" }
+leekwars-scenario = { path = "../leekwars-scenario", version = "0.2.10" }
 rayon = "1"
 
 [dev-dependencies]
