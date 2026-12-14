@@ -353,7 +353,7 @@ fn bad_chests_are_refused() {
     };
     assert!(bad(json!({"type": "chest"})).contains("kind"));
     assert!(bad(json!({"type": "chest", "chest": "gold"})).contains("gold"));
-    assert!(bad(json!({"type": "turret"})).contains("not supported"));
+    assert!(bad(json!({"type": "mob"})).contains("not supported"));
     assert!(bad(json!({"chest": "wood"})).contains("type"));
     // By code: ENTITY_CHEST and CHEST_DIAMOND.
     let scenario = Scenario::from_json(

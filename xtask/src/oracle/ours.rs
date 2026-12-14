@@ -192,7 +192,13 @@ pub fn play(
         {
             let id = int(e, "id", next_id);
             next_id += 1;
-            let farmer = int(e, "farmer", t as i64 + 1);
+            // A turret (`"type": "turret"` or 3, as the oracle's runner reads it): no farmer.
+            let turret = match e.get("type") {
+                Some(Value::String(s)) => s == "turret",
+                Some(v) => v.as_i64() == Some(3),
+                None => false,
+            };
+            let farmer = int(e, "farmer", if turret { -1 } else { t as i64 + 1 });
             let mut base = StatVec::ZERO;
             for (stat, key, default) in [
                 (FightStat::Life, "life", 100),
@@ -212,13 +218,23 @@ pub fn play(
             }
             fight_ids.insert(id.to_string(), json!(entities.len()));
             let ai = e.get("ai").and_then(ai_source);
-            let name = e
-                .get("name")
-                .and_then(Value::as_str)
-                .map_or_else(|| format!("Leek {id}"), str::to_owned);
+            let name = e.get("name").and_then(Value::as_str).map_or_else(
+                || {
+                    if turret {
+                        "turret".to_owned()
+                    } else {
+                        format!("Leek {id}")
+                    }
+                },
+                str::to_owned,
+            );
             entities.push(EntitySpec {
                 real_id: id,
-                kind: EntityType::Leek,
+                kind: if turret {
+                    EntityType::Turret
+                } else {
+                    EntityType::Leek
+                },
                 team: t,
                 level: int(e, "level", 1) as i32,
                 name,
@@ -239,8 +255,9 @@ pub fn play(
                 ai_path: ai.as_ref().map(|a| format!("/{}", a.entry)),
                 ai_id: ai.as_ref().map_or(0, |a| oracle_file_id(farmer, a)),
                 ai_owner: farmer,
-                farmer_name: Some(format!("Farmer {farmer}")),
-                farmer_country: Some("fr".to_owned()),
+                // Oracle: an entity without farmer has no farmer name nor country.
+                farmer_name: (farmer >= 0).then(|| format!("Farmer {farmer}")),
+                farmer_country: (farmer >= 0).then(|| "fr".to_owned()),
                 skin: 0,
             });
             let registers = e.get("registers").and_then(Value::as_object).map(|m| {

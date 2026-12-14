@@ -145,7 +145,13 @@ pub struct Team {
 /// constants).
 const ENTITY_TYPES: [&str; 5] = ["leek", "bulb", "turret", "chest", "mob"];
 
-/// An entity of the scenario: a leek, or a chest.
+/// An entity of the scenario: a leek, a turret, or a chest.
+///
+/// A turret (`"type": "turret"`) is a team fight's turret, as the site's server gives it to the
+/// generator: its level, characteristics, weapons, chips and AI (the team's) are the entity's
+/// fields, like a leek's; it belongs to no farmer (`farmer` −1 unless given) and is named
+/// `turret`. The engine gives it the permanent STATIC state, and a team whose turret dies
+/// loses. On the site a team fight has one turret per team.
 ///
 /// A chest (`"type": "chest"`, with its kind in `chest`) takes its kind's level,
 /// characteristics and chips ([`crate::chest::CHEST_KINDS`]) whatever the build fields say,
@@ -157,7 +163,7 @@ const ENTITY_TYPES: [&str; 5] = ["leek", "bulb", "turret", "chest", "mob"];
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Entity {
-    /// Entity type: `leek` (default) or `chest` (or the `ENTITY_*` code: 1, 4).
+    /// Entity type: `leek` (default), `turret` or `chest` (or the `ENTITY_*` code: 1, 3, 4).
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<Code>,
     /// A chest's kind: `wood`, `iron`, `diamond` (or the `CHEST_*` code: 1, 2, 3).
@@ -168,9 +174,9 @@ pub struct Entity {
     pub loot: Option<Value>,
     /// Leek id (default: rank in the scenario, from 1).
     pub id: Option<i64>,
-    /// Name (default `Leek <id>`).
+    /// Name (default `Leek <id>`; `turret` for a turret, the kind's name for a chest).
     pub name: Option<String>,
-    /// Farmer id (default: team rank + 1).
+    /// Farmer id (default: team rank + 1; −1 for a turret or a chest).
     pub farmer: Option<i64>,
     /// Level. Default 1.
     pub level: i32,
@@ -241,10 +247,21 @@ impl Default for Entity {
     }
 }
 
+/// What a scenario entity is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntityKind {
+    /// A leek.
+    Leek,
+    /// A team fight's turret.
+    Turret,
+    /// A chest of this kind.
+    Chest(&'static ChestKind),
+}
+
 impl Entity {
-    /// The kind of a chest entity, `None` for a leek. Errors on an unknown or unsupported
-    /// type, a chest without a known kind, a leek with one.
-    pub fn chest_kind(&self) -> Result<Option<&'static ChestKind>, Error> {
+    /// What the entity is. Errors on an unknown or unsupported type, a chest without a known
+    /// kind, another entity with one.
+    pub fn entity_kind(&self) -> Result<EntityKind, Error> {
         let kind = match &self.kind {
             None => 1,
             Some(code) => {
@@ -253,8 +270,9 @@ impl Entity {
             }
         };
         match (kind, &self.chest) {
-            (1, None) => Ok(None),
-            (1, Some(_)) => Err(Error::BadRequest(
+            (1, None) => Ok(EntityKind::Leek),
+            (3, None) => Ok(EntityKind::Turret),
+            (1 | 3, Some(_)) => Err(Error::BadRequest(
                 "`chest` is for entities of type `chest`".into(),
             )),
             (4, Some(code)) => {
@@ -262,7 +280,7 @@ impl Entity {
                     Code::Number(n) => ChestKind::from_code(*n),
                     Code::Name(s) => ChestKind::from_name(s),
                 };
-                kind.map(Some).ok_or_else(|| {
+                kind.map(EntityKind::Chest).ok_or_else(|| {
                     Error::BadRequest(format!(
                         "unknown chest kind {} (wood, iron, diamond or 1 to 3)",
                         serde_json::to_string(code).unwrap_or_default()
@@ -273,9 +291,18 @@ impl Entity {
                 "a chest needs its kind: `chest`: wood, iron or diamond".into(),
             )),
             (k, _) => Err(Error::BadRequest(format!(
-                "entity type {k} is not supported in scenarios (leek 1, chest 4)"
+                "entity type {k} is not supported in scenarios (leek 1, turret 3, chest 4)"
             ))),
         }
+    }
+
+    /// The kind of a chest entity, `None` for a leek or a turret. Errors as
+    /// [`Entity::entity_kind`].
+    pub fn chest_kind(&self) -> Result<Option<&'static ChestKind>, Error> {
+        Ok(match self.entity_kind()? {
+            EntityKind::Chest(c) => Some(c),
+            EntityKind::Leek | EntityKind::Turret => None,
+        })
     }
 }
 
@@ -466,24 +493,33 @@ impl Scenario {
             for e in &team.entities {
                 let id = e.id.unwrap_or(next_id);
                 next_id += 1;
-                let chest = e.chest_kind()?;
-                if chest.is_some() && boss.is_some() {
-                    return Err(Error::BadRequest("boss fights have no chests".into()));
+                let kind = e.entity_kind()?;
+                if boss.is_some() {
+                    match kind {
+                        EntityKind::Leek => {}
+                        EntityKind::Turret => {
+                            return Err(Error::BadRequest("boss fights have no turrets".into()));
+                        }
+                        EntityKind::Chest(_) => {
+                            return Err(Error::BadRequest("boss fights have no chests".into()));
+                        }
+                    }
                 }
-                let farmer = e
-                    .farmer
-                    .unwrap_or(if chest.is_some() { -1 } else { t as i64 + 1 });
+                let farmer = e.farmer.unwrap_or(match kind {
+                    EntityKind::Leek => t as i64 + 1,
+                    EntityKind::Turret | EntityKind::Chest(_) => -1,
+                });
                 if farmer > 0 {
                     farmers
                         .entry(farmer)
                         .or_insert_with(|| (format!("Farmer {farmer}"), "fr".to_owned()));
                 }
-                let ai = match (&e.ai, chest) {
+                let ai = match (&e.ai, kind) {
                     (Some(ai), _) => Some(ai.source()?),
-                    (None, Some(_)) => Some(chest::chest_ai()),
-                    (None, None) => None,
+                    (None, EntityKind::Chest(_)) => Some(chest::chest_ai()),
+                    (None, EntityKind::Leek | EntityKind::Turret) => None,
                 };
-                resolved.push((t, team, e, id, farmer, ai, chest));
+                resolved.push((t, team, e, id, farmer, ai, kind));
             }
         }
         // Two leeks of a farmer may share files, not disagree on one.
@@ -519,7 +555,11 @@ impl Scenario {
         let mut setups = Vec::new();
         let mut teams = Vec::new();
         let mut fight_ids = BTreeMap::new();
-        for (t, _, e, id, farmer, ai, chest) in resolved {
+        for (t, _, e, id, farmer, ai, entity_kind) in resolved {
+            let chest = match entity_kind {
+                EntityKind::Chest(c) => Some(c),
+                EntityKind::Leek | EntityKind::Turret => None,
+            };
             let mut base = StatVec::ZERO;
             for (stat, value) in [
                 (FightStat::Life, e.life),
@@ -537,21 +577,28 @@ impl Scenario {
             ] {
                 base[stat] = value;
             }
-            let (kind, level, weapons, chips) = match chest {
-                Some(c) => {
+            let (kind, level, weapons, chips) = match entity_kind {
+                EntityKind::Chest(c) => {
                     base = c.stats();
                     (EntityType::Chest, c.level, Vec::new(), c.chips.to_vec())
                 }
-                None => (
+                EntityKind::Turret => (
+                    EntityType::Turret,
+                    e.level,
+                    e.weapons.clone(),
+                    e.chips.clone(),
+                ),
+                EntityKind::Leek => (
                     EntityType::Leek,
                     e.level,
                     e.weapons.clone(),
                     e.chips.clone(),
                 ),
             };
-            let default_name = || match chest {
-                Some(c) => c.name.to_owned(),
-                None => format!("Leek {id}"),
+            let default_name = || match entity_kind {
+                EntityKind::Chest(c) => c.name.to_owned(),
+                EntityKind::Turret => "turret".to_owned(),
+                EntityKind::Leek => format!("Leek {id}"),
             };
             fight_ids.insert(id.to_string(), entities.len());
             teams.push(t);
@@ -574,7 +621,7 @@ impl Scenario {
                 },
             });
             let (farmer_name, country) = farmers.get(&farmer).cloned().unzip();
-            let farmerless = chest.is_some() && farmer <= 0;
+            let farmerless = entity_kind != EntityKind::Leek && farmer <= 0;
             infos.push(EntityInfo {
                 ai_name: ai.as_ref().map(|a| a.entry.clone()),
                 // As the oracle's: paths start at the farmer's root folder.

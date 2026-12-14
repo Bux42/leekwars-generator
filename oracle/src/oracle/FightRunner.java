@@ -30,6 +30,7 @@ import com.leekwars.generator.scenario.EntityInfo;
 import com.leekwars.generator.scenario.FarmerInfo;
 import com.leekwars.generator.scenario.Scenario;
 import com.leekwars.generator.scenario.TeamInfo;
+import com.leekwars.generator.state.Entity;
 
 import leekscript.compiler.LeekScript;
 import tools.jackson.core.JacksonException;
@@ -231,6 +232,8 @@ public final class FightRunner {
 				if (!source.isObject()) throw new BadRequest("an entity must be an object");
 				var leek = entityJson((ObjectNode) source, t, teamId, nextId++);
 				var info = new EntityInfo(leek);
+				// Upstream's host sets the type (its JSON constructor makes leeks).
+				if (isTurret(source)) info.type = Entity.TYPE_TURRET;
 				info.aiOwner = info.farmer;
 				var ai = source.get("ai");
 				if (ai != null && !ai.isNull()) setAI(info, ai, files);
@@ -328,12 +331,20 @@ public final class FightRunner {
 		response.set("registers", saved);
 	}
 
-	/** Upstream's scenario JSON for one entity, with our defaults. */
+	/** Whether a scenario entity is a turret: `"type": "turret"` or its `ENTITY_TURRET` code, 3. */
+	private static boolean isTurret(JsonNode source) {
+		var type = source.get("type");
+		if (type == null || type.isNull()) return false;
+		return type.isNumber() ? type.intValue() == 3 : "turret".equals(type.asString());
+	}
+
+	/** Upstream's scenario JSON for one entity, with our defaults (a turret: named `turret`, no farmer). */
 	private static ObjectNode entityJson(ObjectNode source, int team, int teamId, int defaultId) {
 		var e = JSON.createObjectNode();
+		boolean turret = isTurret(source);
 		e.put("id", source.path("id").asInt(defaultId));
-		e.put("name", source.path("name").asString("Leek " + e.get("id").intValue()));
-		e.put("farmer", source.path("farmer").asInt(team + 1));
+		e.put("name", source.path("name").asString(turret ? "turret" : "Leek " + e.get("id").intValue()));
+		e.put("farmer", source.path("farmer").asInt(turret ? -1 : team + 1));
 		e.put("team", teamId);
 		e.put("level", source.path("level").asInt(1));
 		e.put("life", source.path("life").asInt(100));
@@ -405,6 +416,8 @@ public final class FightRunner {
 				// Side 1: the first team; side 2: all the others (battle royale)
 				if ((leek.team() == 0) != (side == 1)) continue;
 				var info = leek.info();
+				// Turrets are on neither side, as on the site.
+				if (info.type == Entity.TYPE_TURRET) continue;
 				var item = summary.addObject();
 				item.put("id", info.id);
 				item.put("name", info.name);

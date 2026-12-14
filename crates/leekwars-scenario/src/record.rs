@@ -182,9 +182,9 @@ pub fn build(prepared: &Prepared<'_>, out: &FightOutput) -> FightRecord {
 
     let win = if out.winner >= 0 { out.winner + 1 } else { 0 };
     let mut sides: [Side; 2] = Default::default();
-    // Chests are on neither side.
+    // Chests and turrets are on neither side, as on the site.
     for (fid, e) in spec.entities.iter().enumerate() {
-        if e.kind == EntityType::Chest {
+        if matches!(e.kind, EntityType::Chest | EntityType::Turret) {
             continue;
         }
         let side = &mut sides[usize::from(prepared.teams[fid] != 0)];
