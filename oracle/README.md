@@ -87,6 +87,12 @@ its farmer's root (paths as on the site: `main.leek`, `lib/u.leek`); two leeks o
 share files but not disagree on one. Only LeekScript AIs: JavaScript/Python AIs need upstream's
 GraalVM isolate image, which the oracle does not fetch.
 
+**Turrets** (team fights): an entity `{"type": "turret"}` (or the `ENTITY_TURRET` code, 3) is
+a team's turret as the site's server gives it to the generator: its level, characteristics,
+weapons, chips and AI (the team's) are its fields, like a leek's; it has no farmer (−1) and is
+named `turret` by default. The runner sets upstream's `EntityInfo.type` (its JSON constructor
+always makes leeks); turrets are on neither side of the record, as on the site (decision G-017).
+
 Our scenarios (`leekwars-scenario`) take two extensions the oracle does not: `"boss"` (a boss
 fight against `leekwars-boss`'s mobs) and **chests**: an entity `{"type": "chest", "chest":
 "iron", "loot": {"228": 1}}` (`type`: `leek` or `chest`, or the `ENTITY_*` code; `chest`:

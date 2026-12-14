@@ -143,3 +143,18 @@ request, and because it then plays in every runner (plain, plugins, natives, pro
 changes. The exact targeting rule of the real chests is unknown (it is not "nearest" in 43 % of
 the shots); the stats, placement, power and loot are checked by replaying 231 real chest fights
 exactly.
+
+## G-017 — Turrets in scenarios: the server's entity, given in full · 2026-12-14
+
+Team fights give each team a turret: a static entity (permanent STATIC state) playing the
+team's AI, whose death loses its team the fight. The engine had them all along (replays of real
+team fights); scenarios could not ask for one. On the site the server builds the turret
+(characteristics that grow with the composition's level, its weapons and chips) and hands it
+to the generator like any entity, so a scenario turret is the same: an entity `"type":
+"turret"` whose level, characteristics, weapons, chips and AI are its own fields, farmer −1 and
+name `turret` by default. No formula is guessed here: what the server would give is the
+caller's to say. Upstream builds a turret from the same fields once its host sets
+`EntityInfo.type`, which the oracle's runner now does for these entities (and the comparison's
+side of `xtask` reads them alike): 24 team fights with turrets (strong and weak, with and
+without AI, by name and by code) match the oracle exactly, fight log, operations, AI logs and
+winner. Records leave turrets out of `leeks1`/`leeks2`, as the site's do.

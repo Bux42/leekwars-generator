@@ -45,7 +45,7 @@ use leekwars_ls::LogLine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use scenario::{Ai, Code, Entity, Farmer, Prepared, Scenario, Team};
+pub use scenario::{Ai, Code, Entity, EntityKind, Farmer, Prepared, Scenario, Team};
 
 /// Why a request failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
