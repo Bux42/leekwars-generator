@@ -218,6 +218,22 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// `fs::rename`, retried for a few seconds while it is refused: on Windows, files just written
+/// (a fetched tree, a downloaded jar) can stay locked for a moment by antivirus or indexing
+/// scans, and renaming their directory fails with "access denied".
+pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::rename(from, to) {
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// A new, empty directory under `parent` (never an existing one).
 pub fn fresh_dir(parent: &Path, stem: &str) -> Result<PathBuf> {
     fs::create_dir_all(parent)?;
@@ -349,7 +365,7 @@ fn snapshot_local(paths: &Paths, lock: &Lock, checkout: &Path) -> Result<Snapsho
         } else {
             fetch_leekscript(&tmp, lock, &leekscript_commit)?;
         }
-        fs::rename(&tmp, &dir)?;
+        rename(&tmp, &dir)?;
     }
     Ok(Snapshot {
         key,
@@ -384,7 +400,7 @@ fn snapshot_clone(paths: &Paths, lock: &Lock, commit: &str) -> Result<Snapshot> 
             let pinned = gitlink(&tmp, "HEAD")?;
             fetch_leekscript(&tmp, lock, &pinned)?;
             let dir = parent.join(format!("{}-{}", &commit[..12], &pinned[..12]));
-            fs::rename(&tmp, &dir)?;
+            rename(&tmp, &dir)?;
             dir
         }
     };
@@ -501,10 +517,12 @@ fn sha256(path: &Path) -> Result<String> {
         .output()
         .context("running sha256sum")?;
     ensure!(out.status.success(), "sha256sum {} failed", path.display());
+    // GNU sha256sum starts its line with `\` when the path holds a backslash (Windows paths).
     Ok(String::from_utf8_lossy(&out.stdout)
         .split_whitespace()
         .next()
         .unwrap_or("")
+        .trim_start_matches('\\')
         .to_owned())
 }
 
@@ -543,7 +561,7 @@ fn fetch_deps(paths: &Paths, deps: &[Dep]) -> Result<Jars> {
             ensure!(status.success(), "downloading {url} failed");
             let got = sha256(&part)?;
             ensure!(got == *expected, "{url}: sha256 {got}, expected {expected}");
-            fs::rename(&part, &jar)?;
+            rename(&part, &jar)?;
         }
         if dep.processor {
             jars.processors.push(jar);
@@ -604,9 +622,10 @@ fn javac(
         .into_owned();
     let tmp = fresh_dir(parent, &stem)?;
     let argfile = parent.join(format!("{stem}.sources"));
+    // javac reads `\` as an escape inside quoted arguments: Windows paths need them doubled.
     let list: Vec<String> = sources
         .iter()
-        .map(|p| format!("\"{}\"", p.display()))
+        .map(|p| format!("\"{}\"", p.display().to_string().replace('\\', "\\\\")))
         .collect();
     fs::write(&argfile, list.join("\n"))?;
     let mut command = Command::new(java_home_binary("javac"));
@@ -628,7 +647,7 @@ fn javac(
         .status()
         .context("running javac")?;
     ensure!(status.success(), "javac failed ({} sources)", sources.len());
-    fs::rename(&tmp, out)?;
+    rename(&tmp, out)?;
     Ok(())
 }
 
