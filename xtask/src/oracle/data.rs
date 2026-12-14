@@ -98,7 +98,7 @@ pub fn prepare(
             fs::write(tmp.join(file), serde_json::to_string(value)?)?;
         }
     }
-    fs::rename(&tmp, &dir)?;
+    super::build::rename(&tmp, &dir)?;
     Ok(dir)
 }
 
