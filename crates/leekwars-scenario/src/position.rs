@@ -85,13 +85,15 @@ fn damage(attack: &Attack, by: &Entity, on: &Entity) -> f64 {
         let avg = e.value1 + e.value2 / 2.0;
         match e.kind {
             EffectType::Damage => {
-                let raw = avg * (1.0 + f64::from(by.stat(FightStat::Strength).max(0)) / 100.0) * power;
+                let raw =
+                    avg * (1.0 + f64::from(by.stat(FightStat::Strength).max(0)) / 100.0) * power;
                 let rel = f64::from(on.stat(FightStat::RelativeShield)) / 100.0;
                 let abs = f64::from(on.stat(FightStat::AbsoluteShield));
                 total += (raw * (1.0 - rel) - abs).max(0.0);
             }
             EffectType::Poison => {
-                let per_turn = avg * (1.0 + f64::from(by.stat(FightStat::Magic).max(0)) / 100.0) * power;
+                let per_turn =
+                    avg * (1.0 + f64::from(by.stat(FightStat::Magic).max(0)) / 100.0) * power;
                 total += per_turn * f64::from(e.turns.max(1));
             }
             _ => {}
@@ -149,7 +151,11 @@ fn threat(fight: &Fight<'_>, by: EntityId, on: EntityId) -> Option<f64> {
         if !hits {
             continue;
         }
-        let uses = if a.max_uses > 0 { (tp / a.cost).min(a.max_uses) } else { tp / a.cost };
+        let uses = if a.max_uses > 0 {
+            (tp / a.cost).min(a.max_uses)
+        } else {
+            tp / a.cost
+        };
         let d = damage(a, b, o) * f64::from(uses);
         best = Some(best.map_or(d, |x: f64| x.max(d)));
     }
@@ -182,10 +188,15 @@ pub fn position(fight: &Fight<'_>, entity: EntityId) -> Position {
     let grid = map.grid();
     p.cover = STEPS
         .iter()
-        .filter(|&&(dx, dy)| grid.offset(cell, dx, dy).is_none_or(|c| !map.is_walkable(c)))
+        .filter(|&&(dx, dy)| {
+            grid.offset(cell, dx, dy)
+                .is_none_or(|c| !map.is_walkable(c))
+        })
         .count() as u32;
     for e in enemies(fight, entity) {
-        let Some(ec) = fight.entity(e).cell else { continue };
+        let Some(ec) = fight.entity(e).cell else {
+            continue;
+        };
         let d = grid.distance(cell, ec);
         p.nearest_enemy = Some(p.nearest_enemy.map_or(d, |n| n.min(d)));
         if geometry::line_of_sight(map, ec, cell, &[ec, cell]) {

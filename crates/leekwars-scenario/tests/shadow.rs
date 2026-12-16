@@ -72,7 +72,11 @@ fn check(
     assert!(!shadowed.turns.is_empty());
     for t in &shadowed.turns {
         assert_eq!(t.ours, t.real, "turn {} entity {}", t.turn, t.entity);
-        assert_eq!(t.ours_end, t.real_end, "turn {} entity {}", t.turn, t.entity);
+        assert_eq!(
+            t.ours_end, t.real_end,
+            "turn {} entity {}",
+            t.turn, t.entity
+        );
         let start = t.start.as_ref().unwrap();
         assert!(start.cell.is_some() && start.life > 0);
     }
@@ -157,4 +161,3 @@ fn another_ai_decides_otherwise() {
     // The real fight goes on as recorded: the shadow does not change it.
     assert_eq!(shadowed.real_winner, result.record.winner);
 }
-
