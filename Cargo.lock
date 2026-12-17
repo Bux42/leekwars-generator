@@ -762,8 +762,8 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "leekscript-analysis"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "leekscript-host",
  "leekscript-runtime",
@@ -772,8 +772,8 @@ dependencies = [
 
 [[package]]
 name = "leekscript-aot"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "leekscript-host",
  "leekscript-jit",
@@ -788,16 +788,16 @@ dependencies = [
 
 [[package]]
 name = "leekscript-host"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leekscript-jit"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -813,8 +813,8 @@ dependencies = [
 
 [[package]]
 name = "leekscript-runtime"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "indexmap",
  "libm",
@@ -825,13 +825,13 @@ dependencies = [
 
 [[package]]
 name = "leekscript-syntax"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 
 [[package]]
 name = "leekscript-vm"
-version = "0.27.0"
-source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.27.0#765f59e8b5b5b5ed7645a36693570c80c2fa7c7e"
+version = "0.28.0"
+source = "git+https://github.com/NyalephTheCat/leekscript-rs?tag=v0.28.0#f5adf06d919342315ff3d87c2e92841256ed2389"
 dependencies = [
  "leekscript-analysis",
  "leekscript-host",

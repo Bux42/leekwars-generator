@@ -503,20 +503,36 @@ impl MobAis {
                 .map(|e| e.id)
                 .collect();
             if !dead.is_empty() {
-                self.cipher.pending = None;
                 let target = Grid::standard().cell(cell as i32);
                 let free = target.is_some_and(|c| fight.map.is_available(c));
-                if let (true, Some(c)) = (free, target) {
-                    self.say(fight, me, cipher::PRIVET);
-                    let pick = dead[self.rng.int(0, dead.len() as i32 - 1) as usize];
-                    fight.resurrect(me, pick, c, chips::AWAKENING, &mut Quiet);
-                } else {
-                    self.say(fight, me, cipher::KOPILE);
-                    if let Some(own) = fight.entity(me).cell {
+                // The check is its phrase: a mob that cannot say it (no TP left, as a pumpkin
+                // whose TP is shackled away, or unable to act) leaves it to the next mob of its
+                // side (R:55766697: the locked pumpkin never checked; the Fennel King did).
+                let phrase = if free { cipher::PRIVET } else { cipher::KOPILE };
+                let before = fight.entity(me).says;
+                self.say(fight, me, phrase);
+                if fight.entity(me).says > before {
+                    self.cipher.pending = None;
+                    if let (true, Some(c)) = (free, target) {
+                        let pick = dead[self.rng.int(0, dead.len() as i32 - 1) as usize];
+                        fight.resurrect(me, pick, c, chips::AWAKENING, &mut Quiet);
+                    } else if let Some(own) = fight.entity(me).cell {
                         fight.use_chip(me, chips::EXASPERATION, own, &mut Quiet);
                     }
                 }
             }
+        }
+        // Not every turn: each mob speaks on the share of its turns its real counterpart did
+        // (`speak`, §6).
+        let speak = self
+            .boss
+            .arena()
+            .mobs
+            .iter()
+            .find(|m| m.name == fight.entity(me).name)
+            .and_then(|m| m.speak);
+        if speak.is_some_and(|p| self.rng.next_f64() >= p) {
+            return;
         }
         // Speak the next number of the block. A new block draws its cell: a free cell (§6:
         // never an occupied one at its first number in the replayed records, 0 of 251, and

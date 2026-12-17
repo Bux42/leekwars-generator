@@ -127,7 +127,20 @@ of them): our mobs then skip any attack whose area reaches one of their crystals
 
 The pumpkin side speaks numbers in Glagolitic numerals (U+2C00–2C08 units, U+2C09 and
 U+2C0B–2C12 tens, U+2C13–2C19, 2C1B, 2C1C hundreds; written hundreds, tens, units, a zero digit
-left out). Mobs speak one number on almost every turn (90–97 %).
+left out). A mob speaks at most one number a turn, on a share of its turns that depends on the
+mob and the boss (`speak` in `bosses.json`; won and lost records, R:55766697 included):
+
+| Boss | Mob: share of its turns with a number |
+|---|---|
+| Evil Pumpkin (456 records) | pumpkin 88.7 %, hubbard 75.6 %, warty 74.7 %, turban 71.5 %, offspring 66.1 % |
+| Fennel & Pumpkin (48 records) | scribe 86.0 %, fennel king 72.6 %, pumpkin 70.8 %, hubbard 61.4 %, knight 59.4 %, turban 49.2 %, squire 36.2 %, warty 27.1 %, offspring 16.7 % |
+
+A silent turn is not a lack of TP (F&P: 2,573 silent turns with TP, 38 without; EP: 9,085 and 5)
+and the number comes first in the turn 9 times in 10: our mobs draw it at the start of the turn
+with the mob's share. Simulated with these shares (sprout against the pumpkin bosses, 40
+fights each), F&P speaks 6.0 numbers and checks 1.56 times a round (records: 4.8 and 1.37; ours
+are short lost fights with every mob alive) and Evil Pumpkin 4.7 and 0.97 (records: 3.9 and
+1.03); every mob speaking on every turn gave F&P about 11.5 numbers a round.
 
 - **Blocks**: every 3 numbers spoken form a block encoding a cell C (0–612): concatenated in one
   of the 6 orders, the three numbers give C × p × q with p and q primes > 612; C is the largest
@@ -139,7 +152,10 @@ left out). Mobs speak one number on almost every turn (90–97 %).
   tracking (371 of 2,143 blocks starting on a player's cell) did not hold on the exact
   replays. Our model draws a uniform free cell; the server's rule is unknown.
 - **Check**: the first pumpkin-side mob to play after a block is complete, if a mob of its side
-  is dead, checks the cell. Free: it says "ⱂⱃⰻⰲⰵⱅ ⰱⱃⰰⱅ!" and awakens a dead ally on C (415).
+  is dead and it can say its phrase (1 TP), checks the cell; a mob that cannot (its TP shackled
+  away, or unable to act) leaves the check to the next one (R:55766697: the Evil Pumpkin, held
+  at 0 TP from turn 2, never checked; the Fennel King and hubbard did). Free: it says
+  "ⱂⱃⰻⰲⰵⱅ ⰱⱃⰰⱅ!" and awakens a dead ally on C (415).
   Taken: it says "ⰽⱁⱂⰻⰾⰵ!!" and casts **Exasperation** (425) on itself: all its effects and
   states are removed (its invincibility included) and it takes 20 % vulnerability for 1 turn
   (E:9250). 42 of the 54 awakenings of the records land on the decoded cell (the rest follow
@@ -236,5 +252,7 @@ and target choice differ most), good enough to measure strategies, not to predic
 
 **Open:** the Graal's few mismatches are fire balls on another target or none (the server's
 target choice); the seito/warrior "idle" rule beyond their engagement distance; the order of
-checks when two blocks complete within one round; F&P's speakers (all non-Graal mobs speak in
-our model).
+checks when two blocks complete within one round; why a mob stays silent on a turn (our mobs
+draw it). The awakening cells of F&P match the decoded block as often as Evil Pumpkin's (260
+of 447 against 1,776 of 3,187 awakenings, last three numbers of the whole side): one number
+stream for every pumpkin-side mob, as in our model.

@@ -1,8 +1,8 @@
 # Official fight generator the oracle is built from (fetched at build time, never committed).
 # `cargo xtask oracle build --pin` rewrites both commits to the ones it built.
 url = https://github.com/leek-wars/leek-wars-generator
-commit = 12d7f60c2d73fb56f8ddde21adc96bad09565267
+commit = b53ce398e9f56020c28f3d667412c5502c8f272b
 # Its LeekScript compiler and runtime: upstream pins it as the git submodule `leekscript`
 # (a gitlink in its tree). The build checks that this is the commit the generator's tree pins.
 leekscript_url = https://github.com/leek-wars/leekscript
-leekscript_commit = bcc97d947b2a22d8dd63a192b148a5011e150313
+leekscript_commit = 0f6156d89ce7466ba83253d9b0547c15f8885f98

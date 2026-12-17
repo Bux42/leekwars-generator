@@ -197,7 +197,10 @@ If the main program defines a zero-parameter top-level function named `beforeFig
 Limit `min(50, RAM characteristic) × 2 000 000` units of 8 bytes, recomputed with the
 operations after the hooks (`EntityAI.java:403-416`). Not reset between turns. Accounting and
 the `OUT_OF_MEMORY` error: *operations* §5. **Open:** the exact overflow point depends on the
-JVM garbage collector in the reference (*operations* §5.4).
+JVM garbage collector in the reference (*operations* §5.4). Here, containers that only a
+reference cycle keeps alive keep their units until the fight ends, where the AIs are dropped and
+everything they allocated is released, cycles included; the reference may collect them earlier,
+at the over-limit check.
 
 ### 4.3 Time
 

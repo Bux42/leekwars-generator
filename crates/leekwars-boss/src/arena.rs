@@ -129,6 +129,11 @@ pub struct MobSpec {
     /// and instance (`docs/rules/bosses.md` §7). Empty: every instance has `chips`.
     #[serde(default)]
     pub kits: Vec<Kit>,
+    /// Share of its turns in which the real mob spoke a cipher number (pumpkin side; records of
+    /// this boss, won and lost): mobs do not speak on every turn (`docs/rules/bosses.md` §6).
+    /// `None`: every turn.
+    #[serde(default)]
+    pub speak: Option<f64>,
 }
 
 /// A chip set seen on real instances of a mob.

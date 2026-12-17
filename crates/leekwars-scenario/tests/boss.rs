@@ -88,3 +88,92 @@ fn mobs_speak_to_the_leeks() {
         .unwrap_or(0);
     assert!(heard > 0, "the leeks heard nothing");
 }
+
+/// Four leeks that shackle the Evil Pumpkin's TP away every turn.
+const LOCKER: &str = r#"
+var pk = null;
+for (var e in getEnemies()) { if (getName(e) == "evil_pumpkin") pk = e; }
+if (pk != null) {
+    moveToward(pk, 4);
+    useChip(CHIP_TRANQUILIZER, pk);
+    useChip(CHIP_SOPORIFIC, pk);
+    useChip(CHIP_TRANQUILIZER, pk);
+}
+"#;
+
+#[test]
+fn a_mob_without_tp_leaves_the_check_to_the_next_one() {
+    // The check is the mob's phrase (1 TP): a pumpkin shackled to 0 TP cannot check, and the
+    // next mob of its side does (R:55766697). The sleeping mobs start dead, so every complete
+    // block is checked by some mob before the next one completes.
+    let catalog = catalog();
+    let entities: Vec<serde_json::Value> = (0..4)
+        .map(|i| {
+            serde_json::json!({
+                "name": format!("L{i}"), "level": 301, "life": 60000, "tp": 30, "mp": 8,
+                "magic": 2000, "resistance": 400, "wisdom": 200, "frequency": 150,
+                "chips": [94, 95], "farmer": 1, "ai": {"code": LOCKER}
+            })
+        })
+        .collect();
+    let mut locked_turns = 0;
+    for seed in 1..=4 {
+        let s = Scenario::from_json(
+            &serde_json::json!({"boss": "evil_pumpkin", "seed": seed, "max_turns": 20,
+                "teams": [{"entities": entities}]})
+            .to_string(),
+        )
+        .unwrap();
+        let result = run(&s, &catalog, &RunOptions::default()).unwrap();
+        let leeks = &result.record.data.leeks;
+        let name = |id: i32| {
+            leeks
+                .iter()
+                .find(|e| e.id == id)
+                .map_or("", |e| e.name.as_str())
+        };
+        // Mobs that could be awakened: the sleepers, then the dead.
+        let mut dead: std::collections::BTreeSet<i32> =
+            leeks.iter().filter(|e| e.life <= 0).map(|e| e.id).collect();
+        let (mut numbers, mut checks, mut pending) = (0, 0, false);
+        for a in &result.record.data.actions {
+            match a {
+                leekwars_fightlog::Action::EndTurn { entity, tp, .. }
+                    if name(*entity) == "evil_pumpkin" && *tp <= 0 =>
+                {
+                    locked_turns += 1;
+                }
+                leekwars_fightlog::Action::PlayerDead { entity, .. }
+                    if !name(*entity).starts_with('L') =>
+                {
+                    dead.insert(*entity);
+                }
+                leekwars_fightlog::Action::Resurrection { target, .. } => {
+                    dead.remove(target);
+                }
+                leekwars_fightlog::Action::Say { message } => {
+                    if leekwars_boss::cipher::decode(message).is_some() {
+                        assert!(
+                            !(pending && !dead.is_empty()),
+                            "seed {seed}: a block was dropped unchecked with a mob to awaken"
+                        );
+                        numbers += 1;
+                        pending = numbers % 3 == 0;
+                    } else if message == leekwars_boss::cipher::PRIVET
+                        || message == leekwars_boss::cipher::KOPILE
+                    {
+                        assert!(pending, "seed {seed}: a check without a block");
+                        checks += 1;
+                        pending = false;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(
+            numbers >= 6 && checks >= 1,
+            "seed {seed}: {numbers} numbers, {checks} checks"
+        );
+    }
+    assert!(locked_turns > 0, "the pumpkin was never locked");
+}

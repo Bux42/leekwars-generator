@@ -121,6 +121,25 @@ pub(crate) struct State {
 }
 
 impl State {
+    /// A placeholder while the state is lent to a controller.
+    fn empty() -> State {
+        State {
+            info: Rc::new(FightInfo::default()),
+            slots: Vec::new(),
+            summon_fns: Vec::new(),
+            pending_summon: None,
+            says: SayInbox::default(),
+            mail: Mailbox::default(),
+            registers: Vec::new(),
+            stored: Vec::new(),
+            logs: FarmerLogs::default(),
+            turn_ops: Vec::new(),
+            running: Vec::new(),
+            notifications: BTreeMap::new(),
+            profiles: Vec::new(),
+        }
+    }
+
     /// The registers of a leek (loaded on first use; `create`: a missing set becomes a new
     /// empty one).
     pub fn registers(&mut self, leek: usize, create: bool) -> Option<&mut Registers> {
@@ -693,56 +712,15 @@ fn jit_compile(source: &AiSource) -> (CompiledAi, Option<Rc<dyn Backend>>) {
     })
 }
 
-/// Plays a whole fight with the entities' LeekScript AIs.
-pub fn run_fight(setup: &FightSetup<'_>) -> FightOutput {
-    run_fight_with(setup, None, None, &[]).0
-}
-
-/// [`run_fight`], the AIs that have a compiled plugin in `plugins` running from it (native
-/// code compiled ahead of time, `leekscript-aot`: same results, operations and logs). A
-/// plugin that cannot be loaded makes its entities' AI invalid (`INVALID_AI` with the
-/// reason). On wasm32 the plugins are ignored: the AIs are compiled from their sources.
-pub fn run_fight_with_plugins(setup: &FightSetup<'_>, plugins: &AiPlugins) -> FightOutput {
-    run_fight_with(setup, Some(plugins), None, &[]).0
-}
-
-/// [`run_fight`] (or [`run_fight_with_plugins`] with `plugins`) where the starting entities
-/// `natives` [plays](NativeAis::plays) are played by native AIs instead, with their summons
-/// and plants: their [`EntitySetup::ai`] is ignored (they have no LeekScript AI, no hooks and
-/// no `NO_AI_EQUIPPED` warning), their runs are recorded in [`FightOutput::turn_ops`] with the
-/// cost the native AIs report. Plants woken by a native entity's own action run through the
-/// controller that native AI passes to the action functions.
-pub fn run_fight_with_natives(
+/// The controller's state for `fight`: its AIs compiled (or loaded from `plugins`), one slot
+/// per starting entity; `native[i]`: entity `i` is played natively (no slot).
+fn build_state(
     setup: &FightSetup<'_>,
+    fight: &Fight<'_>,
     plugins: Option<&AiPlugins>,
-    natives: &mut dyn NativeAis,
-) -> FightOutput {
-    run_fight_with(setup, plugins, Some(natives), &[]).0
-}
-
-/// [`run_fight`] (with `plugins` and `natives` as [`run_fight_with_plugins`] and
-/// [`run_fight_with_natives`] take them) profiling the operations of the AIs of the starting
-/// entities `profiled` (fids): they run in the interpreter, each run of their AI object
-/// attributed to its functions and lines ([`AiProfile`], one per profiled entity with an AI,
-/// in `profiled` order). The fight is the same as without profiling.
-pub fn run_fight_profiled(
-    setup: &FightSetup<'_>,
-    plugins: Option<&AiPlugins>,
-    natives: Option<&mut dyn NativeAis>,
+    native: &[bool],
     profiled: &[usize],
-) -> (FightOutput, Vec<AiProfile>) {
-    run_fight_with(setup, plugins, natives, profiled)
-}
-
-fn run_fight_with(
-    setup: &FightSetup<'_>,
-    plugins: Option<&AiPlugins>,
-    natives: Option<&mut dyn NativeAis>,
-    profiled: &[usize],
-) -> (FightOutput, Vec<AiProfile>) {
-    let mut fight = Fight::setup(&setup.spec);
-    fight.max_turns = setup.max_turns;
-    fight.map.compute_components();
+) -> State {
     let n = fight.entities.len();
     let mut st = State {
         info: Rc::new(setup.info.clone()),
@@ -765,7 +743,7 @@ fn run_fight_with(
     let mut cache: Vec<((i64, AiSource), CompiledAi)> = Vec::new();
     for i in 0..n {
         let id = EntityId(i as u16);
-        if natives.as_ref().is_some_and(|nat| nat.plays(id)) {
+        if native.get(i).copied().unwrap_or(false) {
             st.slots.push(None);
             continue;
         }
@@ -847,6 +825,172 @@ fn run_fight_with(
             hook_ran: false,
         }));
     }
+
+    st
+}
+
+/// LeekScript AIs attached to a fight that something else drives: a log replay whose turns
+/// they play on snapshots ("what would this AI do here?"), or a branch they play to its end.
+///
+/// The AIs are those of `setup.entities` (`ai: Some`); entities without one do nothing, or
+/// are played by the natives given to [`AttachedAis::run`]. No hook runs (`beforeFight` and
+/// `afterFight` belong to the driven fight). The driver delivers the `say`s of entities the
+/// AIs do not play ([`AttachedAis::hear`]), so they listen as in a fight of their own.
+pub struct AttachedAis {
+    st: State,
+}
+
+impl AttachedAis {
+    /// Compiles (or loads from `plugins`) the AIs of `setup`, for `fight`'s entities (their
+    /// cores and RAM bound the AIs).
+    pub fn new(setup: &FightSetup<'_>, fight: &Fight<'_>, plugins: Option<&AiPlugins>) -> Self {
+        let native = vec![false; fight.entities.len()];
+        AttachedAis {
+            st: build_state(setup, fight, plugins, &native, &[]),
+        }
+    }
+
+    /// Runs `fight` to its end (a turn in progress first, as [`Fight::run`] does), `natives`
+    /// playing the starting entities they [play](NativeAis::plays) and their summons.
+    pub fn run(&mut self, fight: &mut Fight<'_>, natives: Option<&mut dyn NativeAis>) {
+        let starting = fight.entities.len();
+        self.with(natives.map(|n| (n, starting)), |c| fight.run(c));
+    }
+
+    fn with<R>(
+        &mut self,
+        natives: Option<(&mut dyn NativeAis, usize)>,
+        f: impl FnOnce(&mut LsController<'_>) -> R,
+    ) -> R {
+        let st = std::mem::replace(&mut self.st, State::empty());
+        let mut controller = LsController { st, natives };
+        let r = f(&mut controller);
+        self.st = controller.st;
+        r
+    }
+
+    /// Whether the starting entity `entity` has a LeekScript AI here.
+    pub fn plays(&self, entity: EntityId) -> bool {
+        matches!(
+            self.st.slots.get(usize::from(entity.0)),
+            Some(Some(slot)) if slot.valid
+        )
+    }
+
+    /// A `say` of `author` in the driven fight, delivered to every living entity but the
+    /// author (as a LeekScript `say` is).
+    pub fn hear(&mut self, fight: &Fight<'_>, author: EntityId, text: &str) {
+        let receivers: Vec<usize> = (0..fight.entities.len())
+            .filter(|&i| i != usize::from(author.0) && fight.entities[i].is_alive())
+            .collect();
+        self.st.says.deliver(i32::from(author.0), text, receivers);
+    }
+
+    /// Farmer-log entries by writer fid, as [`FightOutput::ai_logs`].
+    pub fn logs(&self) -> &BTreeMap<i32, Vec<LogLine>> {
+        &self.st.logs.by_entity
+    }
+
+    /// Before the AIs play on a snapshot of `fight` that will be dropped: what they share
+    /// (heard `say`s, team messages, summon closures) is kept, to be restored by
+    /// [`AttachedAis::end_branch`].
+    pub fn branch(&self, fight: &Fight<'_>) -> Branch {
+        Branch {
+            says: self.st.says.clone(),
+            mail: self.st.mail.clone(),
+            entities: fight.entities.len(),
+        }
+    }
+
+    /// After a dropped snapshot: what the branch said, sent or summoned is forgotten, and
+    /// `entity`'s inbox is emptied as its real turn empties it. The AIs' own memory (their
+    /// globals) keeps what they computed: that is how they remember across turns.
+    pub fn end_branch(&mut self, branch: Branch, entity: EntityId) {
+        let st = &mut self.st;
+        st.says = branch.says;
+        st.mail = branch.mail;
+        st.summon_fns.truncate(branch.entities);
+        st.pending_summon = None;
+        st.end_execution(entity);
+    }
+}
+
+impl Controller for AttachedAis {
+    fn play_turn(&mut self, fight: &mut Fight<'_>, entity: EntityId) {
+        self.with(None, |c| c.play_turn(fight, entity));
+    }
+
+    fn awaken(&mut self, fight: &mut Fight<'_>, plant: EntityId, trigger: EntityId) {
+        self.with(None, |c| c.awaken(fight, plant, trigger));
+    }
+}
+
+/// What [`AttachedAis::branch`] keeps.
+pub struct Branch {
+    says: SayInbox,
+    mail: Mailbox<Value>,
+    entities: usize,
+}
+
+/// Plays a whole fight with the entities' LeekScript AIs.
+pub fn run_fight(setup: &FightSetup<'_>) -> FightOutput {
+    run_fight_with(setup, None, None, &[]).0
+}
+
+/// [`run_fight`], the AIs that have a compiled plugin in `plugins` running from it (native
+/// code compiled ahead of time, `leekscript-aot`: same results, operations and logs). A
+/// plugin that cannot be loaded makes its entities' AI invalid (`INVALID_AI` with the
+/// reason). On wasm32 the plugins are ignored: the AIs are compiled from their sources.
+pub fn run_fight_with_plugins(setup: &FightSetup<'_>, plugins: &AiPlugins) -> FightOutput {
+    run_fight_with(setup, Some(plugins), None, &[]).0
+}
+
+/// [`run_fight`] (or [`run_fight_with_plugins`] with `plugins`) where the starting entities
+/// `natives` [plays](NativeAis::plays) are played by native AIs instead, with their summons
+/// and plants: their [`EntitySetup::ai`] is ignored (they have no LeekScript AI, no hooks and
+/// no `NO_AI_EQUIPPED` warning), their runs are recorded in [`FightOutput::turn_ops`] with the
+/// cost the native AIs report. Plants woken by a native entity's own action run through the
+/// controller that native AI passes to the action functions.
+pub fn run_fight_with_natives(
+    setup: &FightSetup<'_>,
+    plugins: Option<&AiPlugins>,
+    natives: &mut dyn NativeAis,
+) -> FightOutput {
+    run_fight_with(setup, plugins, Some(natives), &[]).0
+}
+
+/// [`run_fight`] (with `plugins` and `natives` as [`run_fight_with_plugins`] and
+/// [`run_fight_with_natives`] take them) profiling the operations of the AIs of the starting
+/// entities `profiled` (fids): they run in the interpreter, each run of their AI object
+/// attributed to its functions and lines ([`AiProfile`], one per profiled entity with an AI,
+/// in `profiled` order). The fight is the same as without profiling.
+pub fn run_fight_profiled(
+    setup: &FightSetup<'_>,
+    plugins: Option<&AiPlugins>,
+    natives: Option<&mut dyn NativeAis>,
+    profiled: &[usize],
+) -> (FightOutput, Vec<AiProfile>) {
+    run_fight_with(setup, plugins, natives, profiled)
+}
+
+fn run_fight_with(
+    setup: &FightSetup<'_>,
+    plugins: Option<&AiPlugins>,
+    natives: Option<&mut dyn NativeAis>,
+    profiled: &[usize],
+) -> (FightOutput, Vec<AiProfile>) {
+    let mut fight = Fight::setup(&setup.spec);
+    fight.max_turns = setup.max_turns;
+    fight.map.compute_components();
+    let native: Vec<bool> = (0..fight.entities.len())
+        .map(|i| {
+            natives
+                .as_ref()
+                .is_some_and(|nat| nat.plays(EntityId(i as u16)))
+        })
+        .collect();
+    let n = fight.entities.len();
+    let mut st = build_state(setup, &fight, plugins, &native, profiled);
 
     // beforeFight hooks, in start order (dead entities included).
     for e in fight.initial_order.clone() {
