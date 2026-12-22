@@ -129,8 +129,20 @@ pub fn run(
     catalog: &Catalog,
     options: &RunOptions,
 ) -> Result<FightResult, Error> {
+    run_with_plugins(scenario, catalog, options, None)
+}
+
+/// [`run`], the AIs found in `plugins` running their native code compiled ahead of time
+/// (`leekscript-aot`) instead of being compiled for this fight: same results, operations and
+/// logs.
+pub fn run_with_plugins(
+    scenario: &Scenario,
+    catalog: &Catalog,
+    options: &RunOptions,
+    plugins: Option<&leekwars_ls::AiPlugins>,
+) -> Result<FightResult, Error> {
     let prepared = scenario.prepare(catalog, options.jit)?;
-    let out = prepared.play(None);
+    let out = prepared.play(plugins);
     let record = record::build(&prepared, &out);
     Ok(FightResult {
         id: scenario.id.clone(),
